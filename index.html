@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>لعبة أحمد والأمانة</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+* {
+box-sizing: border-box;
+user-select: none;
+-webkit-tap-highlight-color: transparent;
+}
+
+body {
+font-family: 'Tajawal', sans-serif;
+background: linear-gradient(135deg, #29aff8 0%, #d1fae5 45%, #dbeafe 100%);
+min-height: 100vh;
+margin: 0;
+padding: 12px;
+color: #1f2937;
+overflow-x: hidden;
+}
+
+.game-shell {
+max-width: 920px;
+margin: 0 auto;
+background: rgba(255, 255, 255, 0.96);
+border-radius: 32px;
+border: 5px solid #f59e0b;
+box-shadow: 0 20px 45px rgba(0, 0, 0, 0.12);
+padding: 20px;
+position: relative;
+overflow: hidden;
+}
+
+.bouncy-btn {
+transition: transform 0.15s ease, box-shadow 0.15s ease;
+box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+}
+
+.bouncy-btn:hover {
+transform: translateY(-2px);
+}
+
+.bouncy-btn:active {
+transform: translateY(4px);
+box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+
+.story-card {
+transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+cursor: pointer;
+}
+
+.story-card:hover {
+transform: translateY(-4px) scale(1.01);
+}
+
+/* حركة الاهتزاز عند الاختيار الخاطئ */
+.shake {
+animation: shakeAnim 0.45s ease;
+}
+
+@keyframes shakeAnim {
+0%, 100% { transform: translateX(0); }
+20% { transform: translateX(-8px); }
+40% { transform: translateX(8px); }
+60% { transform: translateX(-6px); }
+80% { transform: translateX(6px); }
+}
+
+/* حركة الظهور الناعم */
+.fade-in {
+animation: fadeIn 0.35s ease;
+}
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translateY(10px); }
+to { opacity: 1; transform: translateY(0); }
+}
+
+/* ساحة الحديقة والبحث عن المحفظة */
+.garden-grid {
+display: grid;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 12px;
+background: linear-gradient(180deg, #86efac 0%, #4ade80 100%);
+border: 4px solid #16a34a;
+border-radius: 26px;
+padding: 16px;
+}
+
+@media (min-width: 640px) {
+.garden-grid {
+grid-template-columns: repeat(4, minmax(0, 1fr));
+gap: 14px;
+padding: 20px;
+}
+}
+
+.mud-spot {
+height: 92px;
+border-radius: 22px;
+background: radial-gradient(circle at 35% 30%, #a16207, #713f12);
+border: 4px solid #451a03;
+box-shadow: 0 6px 0 #451a03;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+font-size: 2.2rem;
+cursor: pointer;
+transition: transform 0.15s ease, background 0.25s ease;
+position: relative;
+}
+
+.mud-spot:hover {
+transform: scale(1.05);
+}
+
+.mud-spot.dug {
+background: radial-gradient(circle at 50% 50%, #fde68a, #d97706);
+border-color: #92400e;
+box-shadow: inset 0 4px 8px rgba(0,0,0,0.2);
+cursor: default;
+}
+
+.mud-spot.found-wallet {
+background: radial-gradient(circle at 50% 50%, #fef08a, #f59e0b);
+border-color: #b45309;
+animation: glowPulse 0.9s ease infinite alternate;
+}
+
+@keyframes glowPulse {
+from { transform: scale(1); box-shadow: 0 0 12px #facc15; }
+to { transform: scale(1.08); box-shadow: 0 0 26px #f59e0b; }
+}
+
+.sparkle-pop {
+position: fixed;
+font-size: 28px;
+pointer-events: none;
+animation: sparkleFloat 0.9s ease-out forwards;
+z-index: 60;
+}
+
+@keyframes sparkleFloat {
+0% { transform: translateY(0) scale(0.5); opacity: 1; }
+100% { transform: translateY(-70px) scale(1.5); opacity: 0; }
+}
+
+.confetti-piece {
+position: fixed;
+top: -24px;
+font-size: 28px;
+animation: fallDown 3s linear infinite;
+pointer-events: none;
+z-index: 50;
+}
+
+@keyframes fallDown {
+0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+100% { transform: translateY(110vh) rotate(360deg); opacity: 0.75; }
+}
+
+.star-glow {
+animation: starBeat 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes starBeat {
+from { transform: scale(1); filter: drop-shadow(0 0 6px #facc15); }
+to { transform: scale(1.18); filter: drop-shadow(0 0 18px #f59e0b); }
+}
+</style>
+</head>
+<body>
+<!-- إشعار مرئي لطيف بدلاً من alert -->
+<div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-6 py-3 rounded-full text-white font-extrabold shadow-xl text-base md:text-lg transition-all text-center max-w-[92vw]"></div>
+
+<div class="game-shell">
+<!-- الترويسة وشريط التقدم -->
+<header class="text-center mb-5">
+<div class="inline-flex items-center gap-2 bg-amber-100 border-2 border-amber-300 px-5 py-1.5 rounded-full mb-2">
+<span class="text-2xl">👦🏻</span>
+<span class="font-extrabold text-amber-800 text-sm md:text-base">قصة مصوّرة وتحديات ممتعة</span>
+<span class="text-2xl">👛</span>
+</div>
+<h1 class="text-3xl md:text-4xl font-black text-emerald-700 mb-3">لعبة أحمد والأمانة</h1>
+
+<!-- عداد النجوم -->
+<div class="inline-flex items-center gap-2 bg-yellow-50 border-2 border-yellow-300 px-4 py-1 rounded-full mb-3">
+<span class="text-xl">⭐</span>
+<span class="font-extrabold text-yellow-800">النجوم: <span id="starCount">0</span></span>
+</div>
+
+<!-- شريط التقدم للمراحل -->
+<div class="w-full max-w-lg mx-auto mb-3">
+<div class="w-full h-4 bg-gray-200 rounded-full overflow-hidden border-2 border-amber-300">
+<div id="topProgressBar" class="h-full bg-gradient-to-l from-emerald-400 via-amber-400 to-sky-500 transition-all duration-500" style="width: 10%;"></div>
+</div>
+</div>
+
+<div class="flex flex-wrap justify-center gap-2">
+<span id="pill-1" class="px-4 py-1.5 rounded-full text-sm font-bold bg-amber-500 text-white shadow">1. ترتيب القصة</span>
+<span id="pill-2" class="px-4 py-1.5 rounded-full text-sm font-bold bg-gray-200 text-gray-500">2. البحث عن المحفظة</span>
+<span id="pill-3" class="px-4 py-1.5 rounded-full text-sm font-bold bg-gray-200 text-gray-500">3. اختبار الأمانة</span>
+</div>
+</header>
+
+<!-- شاشة البداية -->
+<section id="screen-start" class="text-center py-6 fade-in">
+<div class="flex justify-center items-center gap-4 text-6xl md:text-7xl mb-5">
+<span>👦🏻</span>
+<span>🌿</span>
+<span>👛</span>
+<span>🚗</span>
+</div>
+<h2 class="text-2xl md:text-3xl font-extrabold text-emerald-700 mb-3">أهلاً بك يا بطل!</h2>
+<p class="text-lg text-gray-700 max-w-xl mx-auto leading-relaxed mb-7 font-medium">
+العب مع <strong>أحمد</strong> في الحديقة! رتّب أحداث القصة، وابحث عن المحفظة المفقودة تحت الطين، وأجب عن أسئلة الأمانة لتحصل على النجوم!
+</p>
+<button id="startBtn" class="bouncy-btn bg-emerald-500 hover:bg-emerald-600 text-white text-2xl font-extrabold px-10 py-4 rounded-full border-4 border-emerald-200">
+ابدأ اللعب الآن! 🚀
+</button>
+</section>
+
+<!-- المرحلة 1: ترتيب القصة -->
+<section id="screen-stage1" class="hidden fade-in">
+<div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-4 text-center mb-5">
+<h2 class="text-xl md:text-2xl font-extrabold text-amber-800 mb-1">المرحلة 1: ترتيب القصة 📖</h2>
+<p class="text-gray-700 font-bold">اضغط على بطاقات قصة أحمد بالترتيب الصحيح من <strong>1</strong> إلى <strong>4</strong>!</p>
+</div>
+
+<div id="storyGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+<!-- البطاقات تُنشأ عبر JavaScript -->
+</div>
+
+<div class="flex flex-wrap justify-center gap-3">
+<button id="resetOrderBtn" class="bouncy-btn bg-gray-200 hover:bg-gray-300 text-gray-800 font-extrabold px-6 py-3 rounded-full text-lg">
+إعادة الترتيب 🔄
+</button>
+<button id="checkOrderBtn" class="bouncy-btn bg-amber-500 hover:bg-amber-600 text-white font-extrabold px-8 py-3 rounded-full text-lg">
+تحقق من الترتيب ✅
+</button>
+</div>
+</section>
+
+<!-- المرحلة 2: البحث عن المحفظة وإعادتها -->
+<section id="screen-stage2" class="hidden fade-in">
+<div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 text-center mb-4">
+<h2 class="text-xl md:text-2xl font-extrabold text-emerald-800 mb-1">المرحلة 2: البحث عن المحفظة في الطين! 🔍</h2>
+<p id="digSubtitle" class="text-gray-700 font-bold">اضغط على أكوام الطين للحفر والعثور على المحفظة المفقودة (👛).</p>
+</div>
+
+<!-- شبكة الحديقة وأكوام الطين -->
+<div id="gardenGrid" class="garden-grid mb-5">
+<!-- تُنشأ عبر JavaScript -->
+</div>
+
+<!-- صندوق القرار بعد إيجاد المحفظة -->
+<div id="walletChoiceBox" class="hidden bg-yellow-50 border-4 border-amber-400 rounded-3xl p-6 text-center fade-in">
+<div class="text-6xl mb-3 star-glow">👛✨</div>
+<h3 class="text-xl md:text-2xl font-extrabold text-amber-900 mb-2">يا سلام! لقد وجدت المحفظة المفقودة!</h3>
+<p class="text-lg md:text-xl font-bold text-gray-800 mb-5">هل تأخذ المحفظة لنفسك أم تعيدها لصاحبها؟</p>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto">
+<button id="keepWalletBtn" class="bouncy-btn bg-rose-400 hover:bg-rose-500 text-white font-extrabold text-lg md:text-xl py-4 px-5 rounded-2xl border-4 border-rose-200">
+آخذها لنفسي 😕
+</button>
+<button id="returnWalletBtn" class="bouncy-btn bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-lg md:text-xl py-4 px-5 rounded-2xl border-4 border-emerald-200">
+أعيدها لصاحبها 🤝⭐
+</button>
+</div>
+</div>
+</section>
+
+<!-- المرحلة 3: اختبار الأمانة السريع -->
+<section id="screen-stage3" class="hidden fade-in">
+<div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 text-center mb-5">
+<h2 class="text-xl md:text-2xl font-extrabold text-sky-800 mb-1">المرحلة 3: اختبار الأمانة السريع 🌟</h2>
+<p id="quizCounter" class="text-sky-700 font-bold">السؤال 1 من 3</p>
+</div>
+
+<div class="bg-white border-4 border-sky-200 rounded-3xl p-6 text-center shadow-sm">
+<div id="quizEmoji" class="text-6xl mb-3">🤔</div>
+<h3 id="quizQuestion" class="text-xl md:text-2xl font-extrabold text-gray-800 mb-6"></h3>
+<div id="quizOptions" class="grid grid-cols-1 gap-3 max-w-lg mx-auto">
+<!-- تُنشأ الخيارات عبر JavaScript -->
+</div>
+</div>
+</section>
+
+<!-- شاشة الاحتفال -->
+<section id="screen-win" class="hidden text-center py-6 fade-in">
+<div class="flex justify-center gap-3 text-5xl md:text-6xl mb-4">
+<span class="star-glow">⭐</span>
+<span class="animate-bounce">🏆</span>
+<span class="star-glow">⭐</span>
+</div>
+<h2 class="text-3xl md:text-4xl font-black text-emerald-600 mb-3">
+أحسنت يا بطل! الأمانة صفة جميلة جداً
+</h2>
+<p class="text-xl font-bold text-amber-700 mb-5">
+لقد أنهيت جميع المراحل وجمعت <span id="finalStars" class="text-2xl font-black text-emerald-700">0</span> نجوم!
+</p>
+<div class="bg-amber-50 border-4 border-amber-300 rounded-3xl p-5 max-w-md mx-auto mb-6">
+<div class="text-5xl mb-2">👦🏻 👛 👴🏻 🚗</div>
+<p class="text-gray-700 font-bold text-lg">
+الأمانة تجلب السعادة للجميع، مثلما أسعدت أحمد والرجل المسن!
+</p>
+</div>
+<button id="playAgainBtn" class="bouncy-btn bg-pink-500 hover:bg-pink-600 text-white text-2xl font-extrabold px-10 py-4 rounded-full border-4 border-pink-200">
+العب مرة أخرى 🔁
+</button>
+</section>
+</div>
+
+<!-- حاوية قصاصات الاحتفال -->
+<div id="confettiLayer"></div>
+
+<script>
+// ==============================
+// بيانات القصة والاختبار
+// ==============================
+const storyPanels = [
+{
+id: 1,
+emoji: "👦🏻🌿",
+title: "أحمد في الحديقة",
+desc: "أحمد يلعب في الطين مع أصدقائه في الحديقة.",
+color: "bg-lime-50 border-lime-300"
+},
+{
+id: 2,
+emoji: "🕳️👛",
+title: "العثور على المحفظة",
+desc: "بينما كان يحفر، وجد أحمد محفظة صغيرة مدفونة في الطين.",
+color: "bg-amber-50 border-amber-300"
+},
+{
+id: 3,
+emoji: "🤝👴🏻",
+title: "إعادة المحفظة",
+desc: "قرر أحمد أن يفعل الشيء الصحيح وأعاد المحفظة للرجل المسن.",
+color: "bg-sky-50 border-sky-300"
+},
+{
+id: 4,
+emoji: "🚗🎉",
+title: "السعادة والمكافأة",
+desc: "الأمانة تجلب السعادة للجميع، وكوفئ أحمد بسيارة جديدة!",
+color: "bg-pink-50 border-pink-300"
+}
+];
+
+const quizQuestions = [
+{
+emoji: "🌿",
+question: "ماذا وجد أحمد بينما كان يلعب في الحديقة؟",
+options: [
+{ text: "كرة ⚽", correct: false },
+{ text: "محفظة 👛", correct: true },
+{ text: "كتاباً 📘", correct: false }
+]
+},
+{
+emoji: "👛",
+question: "لمن أعاد أحمد المحفظة؟",
+options: [
+{ text: "للرجل المسن صاحبها 👴🏻", correct: true },
+{ text: "لصديقه 👦🏻", correct: false },
+{ text: "تركها في الطين 🕳️", correct: false }
+]
+},
+{
+emoji: "🌟",
+question: "ماذا نتعلم من قصة أحمد؟",
+options: [
+{ text: "الأمانة تجلب السعادة 😊", correct: true },
+{ text: "اللعب وحده أهم 🧸", correct: false },
+{ text: "عدم مساعدة الآخرين 🙅🏻", correct: false }
+]
+}
+];
+
+const decoyEmojis = ["🌿", "🪨", "🌸", "💧"];
+
+// ==============================
+// حالة اللعبة
+// ==============================
+let stars = 0;
+let selectedOrder = [];
+let shuffledPanels = [];
+let walletIndex = 0;
+let walletFound = false;
+let currentQuizIndex = 0;
+let toastTimer = null;
+
+// عناصر الواجهة
+const screens = {
+start: document.getElementById("screen-start"),
+stage1: document.getElementById("screen-stage1"),
+stage2: document.getElementById("screen-stage2"),
+stage3: document.getElementById("screen-stage3"),
+win: document.getElementById("screen-win")
+};
+
+const toastEl = document.getElementById("toast");
+const starCountEl = document.getElementById("starCount");
+const topProgressBar = document.getElementById("topProgressBar");
+const storyGrid = document.getElementById("storyGrid");
+const gardenGrid = document.getElementById("gardenGrid");
+const walletChoiceBox = document.getElementById("walletChoiceBox");
+const confettiLayer = document.getElementById("confettiLayer");
+
+// ==============================
+// دوال مساعدة
+// ==============================
+function showToast(message, type = "info") {
+clearTimeout(toastTimer);
+toastEl.textContent = message;
+toastEl.className = "fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full text-white font-extrabold shadow-xl text-base md:text-lg transition-all text-center max-w-[92vw]";
+if (type === "success") toastEl.classList.add("bg-emerald-500");
+else if (type === "error") toastEl.classList.add("bg-rose-500");
+else toastEl.classList.add("bg-amber-500");
+
+toastTimer = setTimeout(() => {
+toastEl.classList.add("hidden");
+}, 2400);
+}
+
+function addStars(amount) {
+stars += amount;
+starCountEl.textContent = stars;
+starCountEl.parentElement.classList.add("star-glow");
+setTimeout(() => starCountEl.parentElement.classList.remove("star-glow"), 900);
+}
+
+function spawnSparkles(x, y, count = 6) {
+const icons = ["✨", "⭐", "🌟", "💫"];
+for (let i = 0; i < count; i++) {
+const sp = document.createElement("div");
+sp.className = "sparkle-pop";
+sp.textContent = icons[i % icons.length];
+sp.style.left = `${x + (Math.random() - 0.5) * 80}px`;
+sp.style.top = `${y + (Math.random() - 0.5) * 50}px`;
+document.body.appendChild(sp);
+setTimeout(() => sp.remove(), 900);
+}
+}
+
+function shuffle(arr) {
+const copy = [...arr];
+for (let i = copy.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[copy[i], copy[j]] = [copy[j], copy[i]];
+}
+return copy;
+}
+
+function showScreen(name) {
+Object.values(screens).forEach(s => s.classList.add("hidden"));
+screens[name].classList.remove("hidden");
+
+const p1 = document.getElementById("pill-1");
+const p2 = document.getElementById("pill-2");
+const p3 = document.getElementById("pill-3");
+
+const reset = el => el.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-gray-200 text-gray-500";
+const active = (el, color) => el.className = `px-4 py-1.5 rounded-full text-sm font-bold ${color} text-white shadow`;
+const done = el => el.className = "px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-500 text-white";
+
+reset(p1); reset(p2); reset(p3);
+
+if (name === "start") {
+active(p1, "bg-amber-500");
+topProgressBar.style.width = "10%";
+} else if (name === "stage1") {
+active(p1, "bg-amber-500");
+topProgressBar.style.width = "30%";
+} else if (name === "stage2") {
+done(p1); active(p2, "bg-emerald-500");
+topProgressBar.style.width = "60%";
+} else if (name === "stage3") {
+done(p1); done(p2); active(p3, "bg-sky-500");
+topProgressBar.style.width = "85%";
+} else if (name === "win") {
+done(p1); done(p2); done(p3);
+topProgressBar.style.width = "100%";
+}
+}
+
+// ==============================
+// المرحلة 1: ترتيب القصة
+// ==============================
+function initStage1() {
+selectedOrder = [];
+shuffledPanels = shuffle(storyPanels);
+renderStoryCards();
+showScreen("stage1");
+}
+
+function renderStoryCards() {
+storyGrid.innerHTML = "";
+shuffledPanels.forEach(panel => {
+const orderIndex = selectedOrder.indexOf(panel.id);
+const isSelected = orderIndex !== -1;
+
+const card = document.createElement("button");
+card.type = "button";
+card.className = `story-card text-right p-4 rounded-3xl border-4 ${panel.color} ${isSelected ? "ring-4 ring-amber-400" : "shadow-sm"}`;
+card.innerHTML = `
+<div class="flex items-start justify-between gap-2 mb-2">
+<span class="text-4xl">${panel.emoji}</span>
+<span class="w-10 h-10 rounded-full flex items-center justify-center font-black text-xl border-2 ${
+isSelected ? "bg-amber-500 text-white border-amber-600" : "bg-white text-gray-400 border-gray-300"
+}">${isSelected ? orderIndex + 1 : "?"}</span>
+</div>
+<h3 class="text-lg font-extrabold text-gray-800 mb-1">${panel.title}</h3>
+<p class="text-gray-700 font-bold leading-snug text-base">${panel.desc}</p>
+`;
+
+card.addEventListener("click", () => {
+if (isSelected) {
+selectedOrder = selectedOrder.filter(id => id !== panel.id);
+} else {
+selectedOrder.push(panel.id);
+}
+renderStoryCards();
+});
+
+storyGrid.appendChild(card);
+});
+}
+
+function checkStoryOrder(e) {
+if (selectedOrder.length < 4) {
+showToast("اضغط على البطاقات الأربع بالترتيب أولاً! 👆", "info");
+storyGrid.classList.add("shake");
+setTimeout(() => storyGrid.classList.remove("shake"), 450);
+return;
+}
+const isCorrect = selectedOrder.every((id, idx) => id === idx + 1);
+if (isCorrect) {
+addStars(2);
+spawnSparkles(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 10);
+showToast("رائع يا بطل! رتّبت القصة بشكل صحيح! ⭐⭐", "success");
+setTimeout(initStage2, 1000);
+} else {
+showToast("حاول مرة أخرى يا بطل! تذكّر ماذا فعل أحمد أولاً 😊", "error");
+storyGrid.classList.add("shake");
+setTimeout(() => {
+storyGrid.classList.remove("shake");
+selectedOrder = [];
+renderStoryCards();
+}, 500);
+}
+}
+
+// ==============================
+// المرحلة 2: البحث عن المحفظة
+// ==============================
+function initStage2() {
+walletFound = false;
+walletChoiceBox.classList.add("hidden");
+document.getElementById("digSubtitle").textContent = "اضغط على أكوام الطين للحفر والعثور على المحفظة المفقودة (👛).";
+const totalSpots = 12;
+walletIndex = Math.floor(Math.random() * totalSpots);
+
+gardenGrid.innerHTML = "";
+for (let i = 0; i < totalSpots; i++) {
+const spot = document.createElement("button");
+spot.type = "button";
+spot.className = "mud-spot";
+spot.innerHTML = `<span class="text-2xl opacity-90">${decoyEmojis[i % decoyEmojis.length]}</span><span class="text-xs font-extrabold text-amber-100 mt-1">احفر هنا</span>`;
+
+spot.addEventListener("click", (e) => {
+if (walletFound || spot.classList.contains("dug")) return;
+
+if (i === walletIndex) {
+walletFound = true;
+spot.classList.add("dug", "found-wallet");
+spot.innerHTML = `<span class="text-5xl">👛</span>`;
+addStars(1);
+spawnSparkles(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 12);
+showToast("أحسنت! وجدت المحفظة المفقودة! 👛✨", "success");
+document.getElementById("digSubtitle").textContent = "اختر التصرف الصحيح في الأسفل:";
+walletChoiceBox.classList.remove("hidden");
+walletChoiceBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+} else {
+spot.classList.add("dug");
+const decoy = decoyEmojis[(i + Math.floor(Math.random() * 4)) % decoyEmojis.length];
+spot.innerHTML = `<span class="text-4xl">${decoy}</span>`;
+showToast("ليست هنا! واصل الحفر يا بطل 💪", "info");
+}
+});
+
+gardenGrid.appendChild(spot);
+}
+
+showScreen("stage2");
+}
+
+// ==============================
+// المرحلة 3: اختبار الأمانة
+// ==============================
+function initStage3() {
+currentQuizIndex = 0;
+renderQuizQuestion();
+showScreen("stage3");
+}
+
+function renderQuizQuestion() {
+const q = quizQuestions[currentQuizIndex];
+document.getElementById("quizCounter").textContent = `السؤال ${currentQuizIndex + 1} من ${quizQuestions.length}`;
+document.getElementById("quizEmoji").textContent = q.emoji;
+document.getElementById("quizQuestion").textContent = q.question;
+
+const optionsBox = document.getElementById("quizOptions");
+optionsBox.innerHTML = "";
+
+q.options.forEach(opt => {
+const btn = document.createElement("button");
+btn.type = "button";
+btn.className = "bouncy-btn bg-sky-100 hover:bg-sky-200 border-3 border-sky-300 text-sky-950 font-extrabold text-lg md:text-xl py-4 px-5 rounded-2xl transition-colors";
+btn.textContent = opt.text;
+
+btn.addEventListener("click", (e) => {
+if (opt.correct) {
+btn.className = "bouncy-btn bg-emerald-500 text-white border-4 border-emerald-200 font-extrabold text-lg md:text-xl py-4 px-5 rounded-2xl";
+addStars(1);
+spawnSparkles(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 8);
+showToast("إجابة صحيحة! أحسنت يا بطل! 🌟", "success");
+
+setTimeout(() => {
+currentQuizIndex++;
+if (currentQuizIndex < quizQuestions.length) {
+renderQuizQuestion();
+} else {
+showWinScreen();
+}
+}, 900);
+} else {
+btn.classList.add("shake", "bg-rose-400", "text-white");
+showToast("حاول مرة أخرى، أنت ذكي جداً! 😊", "error");
+setTimeout(() => {
+btn.classList.remove("shake");
+}, 450);
+}
+});
+
+optionsBox.appendChild(btn);
+});
+}
+
+// ==============================
+// شاشة الاحتفال
+// ==============================
+function showWinScreen() {
+document.getElementById("finalStars").textContent = stars;
+showScreen("win");
+launchConfetti();
+}
+
+function launchConfetti() {
+confettiLayer.innerHTML = "";
+const symbols = ["🎉", "⭐", "✨", "🌟", "💖", "🚗", "👛"];
+for (let i = 0; i < 28; i++) {
+const piece = document.createElement("div");
+piece.className = "confetti-piece";
+piece.textContent = symbols[i % symbols.length];
+piece.style.left = `${Math.random() * 98}vw`;
+piece.style.animationDuration = `${2.2 + Math.random() * 2.4}s`;
+piece.style.animationDelay = `${Math.random() * 1.5}s`;
+confettiLayer.appendChild(piece);
+}
+}
+
+function clearConfetti() {
+confettiLayer.innerHTML = "";
+}
+
+// ==============================
+// ربط الأزرار
+// ==============================
+document.getElementById("startBtn").addEventListener("click", () => {
+stars = 0;
+starCountEl.textContent = stars;
+initStage1();
+});
+
+document.getElementById("resetOrderBtn").addEventListener("click", () => {
+selectedOrder = [];
+renderStoryCards();
+});
+
+document.getElementById("checkOrderBtn").addEventListener("click", checkStoryOrder);
+
+document.getElementById("keepWalletBtn").addEventListener("click", (e) => {
+e.currentTarget.classList.add("shake");
+showToast("فكّر جيداً! المحفظة ليست لنا، ما التصرف الصحيح؟ 😊", "error");
+setTimeout(() => e.currentTarget.classList.remove("shake"), 450);
+});
+
+document.getElementById("returnWalletBtn").addEventListener("click", (e) => {
+addStars(2);
+spawnSparkles(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 12);
+showToast("يا سلام عليك! الأمانة تجلب السعادة! ⭐⭐", "success");
+setTimeout(initStage3, 1000);
+});
+
+document.getElementById("playAgainBtn").addEventListener("click", () => {
+clearConfetti();
+stars = 0;
+starCountEl.textContent = stars;
+initStage1();
+});
+</script>
+</body>
+</html>
